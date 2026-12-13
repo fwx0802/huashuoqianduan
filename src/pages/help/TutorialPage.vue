@@ -12,7 +12,8 @@
           <span v-for="tag in heroTags" :key="tag">{{ tag }}</span>
         </div>
         <div class="hero-actions">
-          <a class="primary-action" href="#quick-start">5 分钟生成第一条视频</a>
+          <a class="primary-action" href="#video-tutorial">观看视频教程 · 16:04</a>
+          <a class="secondary-action" href="#quick-start">5 分钟生成第一条视频</a>
           <a class="secondary-action" href="#overview">查看三条创作链路</a>
         </div>
       </div>
@@ -40,6 +41,23 @@
         {{ item.label }}
       </a>
     </nav>
+
+    <section id="video-tutorial" ref="videoSection" class="video-tutorial" aria-labelledby="video-title">
+      <div class="section-heading compact">
+        <h2 id="video-title">视频教程</h2>
+        <p>华烁 AI 视频工作台操作演示 · 16 分 04 秒</p>
+      </div>
+      <video
+        controls
+        playsinline
+        preload="metadata"
+        aria-label="华烁 AI 视频工作台操作演示"
+        src="/tutorial/videos/20260629_202514.mp4"
+        @error="videoError = true"
+        @loadedmetadata="videoError = false"
+      />
+      <p v-if="videoError" role="alert">视频加载失败，请刷新页面重试，或继续阅读下方图文教程。</p>
+    </section>
 
     <section class="product-overview" id="overview">
       <div class="section-heading">
@@ -206,6 +224,15 @@
 </template>
 
 <script setup lang="ts">
+import { onMounted, ref } from 'vue'
+
+const videoSection = ref<HTMLElement | null>(null)
+const videoError = ref(false)
+
+onMounted(() => {
+  if (window.location.hash === '#video-tutorial') videoSection.value?.scrollIntoView()
+})
+
 interface TutorialCallout {
   label: string
   left: string
@@ -248,6 +275,7 @@ const heroMetrics = [
 ]
 
 const navItems = [
+  { id: 'video-tutorial', label: '视频教程' },
   { id: 'overview', label: '产品概览' },
   { id: 'quick-start', label: '5 分钟路径' },
   { id: 'ai-create', label: 'AI 智能创作' },
@@ -607,6 +635,7 @@ const faqs = [
 }
 
 .hero-panel,
+.video-tutorial,
 .product-overview,
 .quick-start,
 .tutorial-section,
@@ -710,6 +739,7 @@ const faqs = [
   text-decoration: none;
 }
 
+.video-tutorial,
 .product-overview,
 .quick-start,
 .advanced-cards,
@@ -719,6 +749,15 @@ const faqs = [
   gap: 18px;
   scroll-margin-top: 130px;
   padding: 22px;
+}
+
+.video-tutorial video {
+  display: block;
+  width: 100%;
+  max-height: 68vh;
+  aspect-ratio: 16 / 10;
+  background: #101828;
+  border-radius: 8px;
 }
 
 .section-heading {
@@ -1078,6 +1117,7 @@ const faqs = [
   }
 
   .tutorial-hero,
+  .video-tutorial,
   .product-overview,
   .quick-start,
   .tutorial-section,

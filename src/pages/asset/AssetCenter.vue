@@ -238,6 +238,10 @@
           <strong>上传{{ materialUploadTargetLabel }}</strong>
           <span>{{ materialUploadHint }}</span>
         </div>
+        <label v-if="canPublishOnUpload" class="asset-upload-toggle">
+          <input v-model="publishMaterials" type="checkbox" :disabled="loading" />
+          <span>上传后发布到公共素材</span>
+        </label>
         <button class="app-primary-button" type="button" :disabled="loading" @click="openMaterialUpload">
           {{ loading ? '处理中...' : `上传${materialUploadTargetLabel}` }}
         </button>
@@ -1079,7 +1083,7 @@ const WORKFLOW_STAGE_OPTIONS = [
     assetRoles: ['benchmark_json', 'voice_script'],
     assetGroups: [GROUP_BENCHMARK],
     defaultAssetGroup: GROUP_BENCHMARK,
-    defaultAssetRole: 'benchmark_json',
+    defaultAssetRole: 'voice_script',
   },
   {
     key: 'storyboard',
@@ -1317,6 +1321,7 @@ const voiceListScope = ref<'private' | 'public'>('private')
 const hasToken = ref(false)
 const currentUser = ref<AuthUser | null>(null)
 const materialUploadInputRef = ref<HTMLInputElement | null>(null)
+const publishMaterials = ref(false)
 const uploadPublishToPublic = ref(false)
 const carBundleBuilderOpen = ref(false)
 const carBundleEditingAsset = ref<AssetItem | null>(null)
@@ -1476,9 +1481,17 @@ const assetKindStatusText = computed(() => {
   }
   return businessViewStatusText.value
 })
+const mixedMaterialUpload = computed(() => !isPetAssetMode.value && !selectedWorkflowStage.value)
+const canPublishOnUpload = computed(() =>
+  hasToken.value && (mixedMaterialUpload.value ||
+    ['video', 'voice', 'benchmark', 'petVideo', 'petAudio', 'petCopy'].includes(selectedWorkflowStage.value)),
+)
+watch([listScope, selectedWorkflowStage, activeCategory], () => {
+  publishMaterials.value = false
+})
 const showMaterialUploadAction = computed(() =>
   activeCategory.value === 'materials' &&
-  listScope.value === 'private' &&
+  (listScope.value === 'private' || canPublishOnUpload.value) &&
   selectedWorkflowStage.value !== 'carBundle',
 )
 const showMaterialContextActions = computed(() =>
@@ -1486,6 +1499,7 @@ const showMaterialContextActions = computed(() =>
   (showMaterialUploadAction.value || selectedWorkflowStage.value === 'carBundle'),
 )
 const materialUploadTargetLabel = computed(() => {
+  if (mixedMaterialUpload.value) return '素材'
   if (isPetAssetMode.value && !selectedWorkflowStage.value) {
     return '宠物素材'
   }
@@ -1495,6 +1509,9 @@ const materialUploadTargetLabel = computed(() => {
   return selectedBusinessViewOption.value.label
 })
 const materialUploadHint = computed(() => {
+  if (mixedMaterialUpload.value) {
+    return '可多选视频、音频、文案或图片，单个文件最大 100 MB。默认保存到私有素材。'
+  }
   if (isPetAssetMode.value) {
     if (selectedWorkflowStage.value === 'petBackground') return '上传客厅、草地、宠物店等背景图，保存为宠物视频场景参考。'
     if (selectedWorkflowStage.value === 'petPet') return '上传主宠物、第二只宠物或宠物用品参考图，作为宠物创作主体素材。'
@@ -1506,16 +1523,16 @@ const materialUploadHint = computed(() => {
     return '上传宠物创作素材，保存到当前账号的宠物资产中心。'
   }
   if (selectedWorkflowStage.value === 'benchmark' || selectedBusinessView.value === 'copy') {
-    return '上传本地 TXT、MD 或 JSON 文案文件，保存到私有素材的文案资产。'
+    return '支持 TXT、MD、JSON、CSV、SRT、VTT 文案文件，单个文件最大 100 MB。'
   }
   if (selectedWorkflowStage.value === 'storyboard' || selectedBusinessView.value === 'storyboard') {
     return '上传本地 TXT、MD 或 JSON 分镜文件，保存到私有素材的分镜资产。'
   }
   if (selectedWorkflowStage.value === 'voice' || selectedBusinessView.value === 'audio') {
-    return '上传本地口播音频、BGM 或音效文件，保存到私有素材的音频资产。'
+    return '支持口播音频、BGM 和音效，单个文件最大 100 MB。'
   }
   if (selectedWorkflowStage.value === 'video' || selectedBusinessView.value === 'video') {
-    return '上传本地视频素材，保存到当前账号的私有视频素材。'
+    return '支持本地视频文件，单个文件最大 100 MB。'
   }
   if (selectedWorkflowStage.value === 'digitalHuman' || selectedBusinessView.value === 'avatar') {
     return '上传本地 JPG、PNG 或 WebP 数字人形象图片，保存到私有数字人资产。'
@@ -1525,20 +1542,23 @@ const materialUploadHint = computed(() => {
   }
   return '上传本地文件，保存到当前账号的私有素材。'
 })
+const copyExtensions = ['.txt', '.md', '.json', '.csv', '.srt', '.vtt']
+const copyFileAccept = [...copyExtensions, 'text/*', 'application/json'].join(',')
 const materialUploadAccept = computed(() => {
+  if (mixedMaterialUpload.value) return `video/*,audio/*,image/*,${copyFileAccept}`
   if (isPetAssetMode.value) {
     if (selectedWorkflowStage.value === 'petAudio') return 'audio/*'
     if (selectedWorkflowStage.value === 'petVideo') return 'video/*'
     if (selectedWorkflowStage.value === 'petCopy' || selectedWorkflowStage.value === 'petStoryboard') {
-      return '.txt,.md,.json,.csv,.srt,.vtt,text/*,application/json'
+      return copyFileAccept
     }
     return 'image/*'
   }
   if (selectedWorkflowStage.value === 'benchmark' || selectedBusinessView.value === 'copy') {
-    return '.txt,.md,.json,.csv,.srt,.vtt,text/*,application/json'
+    return copyFileAccept
   }
   if (selectedWorkflowStage.value === 'storyboard' || selectedBusinessView.value === 'storyboard') {
-    return '.txt,.md,.json,.csv,.srt,.vtt,text/*,application/json'
+    return copyFileAccept
   }
   if (selectedWorkflowStage.value === 'voice' || selectedBusinessView.value === 'audio') {
     return 'audio/*'
@@ -1990,7 +2010,7 @@ async function loadAssets(options?: { append?: boolean }) {
     }
     if (seq === assetLoadSeq && reloadQueued && !loading.value && !assetLoadingMore.value) {
       reloadQueued = false
-      void refreshCurrent()
+      if (currentAssetQueryKey() !== queryKey) void refreshCurrent()
     }
   }
 }
@@ -2192,30 +2212,56 @@ function loadMoreAssets() {
 
 function openMaterialUpload() {
   if (!hasToken.value) {
-    errorMessage.value = '请先登录后再上传素材到私有资产。'
+    errorMessage.value = '请先登录后再上传素材。'
     return
   }
   materialUploadInputRef.value?.click()
+}
+
+function uploadViewForFile(file: File): BusinessViewKey | undefined {
+  if (file.type.startsWith('video/')) return 'video'
+  if (file.type.startsWith('audio/')) return 'audio'
+  if (file.type.startsWith('image/')) return 'image'
+  if (file.type.startsWith('text/') || file.type === 'application/json') return 'copy'
+  if (copyExtensions.some(ext => file.name.toLowerCase().endsWith(ext))) return 'copy'
 }
 
 async function handleMaterialUploadChange(event: Event) {
   const input = event.target as HTMLInputElement
   const files = Array.from(input.files || [])
   input.value = ''
-  if (files.length === 0) {
+  if (files.length === 0 || loading.value) {
     return
   }
   if (!hasToken.value) {
-    errorMessage.value = '请先登录后再上传素材到私有资产。'
+    errorMessage.value = '请先登录后再上传素材。'
     return
   }
 
-  loading.value = true
-  errorMessage.value = ''
+  const publishAfterUpload = canPublishOnUpload.value && publishMaterials.value
+  publishMaterials.value = false
   jumpHint.value = ''
+  errorMessage.value = ''
+  if (canPublishOnUpload.value) {
+    for (const file of files) {
+      const view = uploadViewForFile(file)
+      if (!file.size || file.size > 100 * 1024 * 1024) {
+        errorMessage.value = `${file.name} 不能为空或超过 100 MB。`
+        return
+      }
+      if (!view || (!mixedMaterialUpload.value && view !== selectedUploadBusinessView.value)) {
+        errorMessage.value = `${file.name} 的格式不符合当前上传类型。`
+        return
+      }
+    }
+  }
+  if (publishAfterUpload && !window.confirm(`确认将选中的 ${files.length} 个素材发布到公共素材？所有用户均可查看。`)) {
+    return
+  }
+  clearKeywordReloadTimer()
+  loading.value = true
   const avatarUploadMode = isAvatarAssetMode.value
-  const publishAfterUpload = false
-  let latestAssetId: number | null = null
+  let completed = 0
   let latestAsset: AssetItem | null = null
   let latestAvatarId: number | null = null
   try {
@@ -2227,57 +2273,51 @@ async function handleMaterialUploadChange(event: Event) {
           isPetAssetMode.value ? { businessDomain: 'pet' } : undefined,
         )
         latestAvatarId = uploadedAvatar.avatarId
+        completed++
         continue
       }
-      const uploadMetadata = currentWritableAssetMetadata(file)
-      const uploaded = await uploadMaterialAsset(file, {
+      latestAsset = await uploadMaterialAsset(file, {
         publish: publishAfterUpload,
-        metadataJson: uploadMetadata ? JSON.stringify(uploadMetadata) : undefined,
+        metadataJson: JSON.stringify(currentWritableAssetMetadata(file)),
         businessDomain: isPetAssetMode.value ? 'pet' : undefined,
       })
-      latestAssetId = uploaded.assetId
-      latestAsset = uploaded
+      completed++
     }
     selectedType.value = ''
     selectedSourceType.value = ''
-    if (!selectedWorkflowStage.value) {
-      selectedBusinessView.value = latestAsset ? businessViewForAsset(latestAsset) : selectedUploadBusinessView.value
-    }
+    selectedPublicAssetProvider.value = 'all'
+    selectedAssetGroup.value = ''
     keyword.value = ''
     sortKey.value = 'createdAtDesc'
-    listScope.value = 'private'
-    const avatarKindLabel = isPetAssetMode.value ? '人物' : '数字人'
-    jumpHint.value = avatarUploadMode
-      ? files.length > 1 ? `已上传 ${files.length} 个${avatarKindLabel}形象到私有资产。` : `已上传到私有${avatarKindLabel}资产。`
-      : files.length > 1 ? `已上传 ${files.length} 个素材到私有资产。` : '已上传到私有资产。'
-    await loadAssets()
-    if (avatarUploadMode) {
-      if (latestAvatarId != null) {
-        highlightedAvatarId.value = latestAvatarId
-        clearHighlightTimer()
-        await nextTick()
-        document.getElementById(avatarRowDomId(latestAvatarId))?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-        highlightClearTimer = window.setTimeout(() => {
-          highlightedAvatarId.value = null
-          jumpHint.value = ''
-          highlightClearTimer = null
-        }, 6000)
-      }
+    listScope.value = publishAfterUpload ? 'global' : 'private'
+    if (latestAsset) {
+      jumpHint.value = publishAfterUpload ? `已发布 ${completed} 个素材到公共素材。` : `已上传 ${completed} 个素材到私有素材。`
+      await reloadAndHighlightAsset(latestAsset.assetId)
       return
     }
-    if (latestAssetId != null) {
-      highlightedId.value = latestAssetId
+    if (latestAvatarId != null) {
+      const avatarKindLabel = isPetAssetMode.value ? '人物' : '数字人'
+      jumpHint.value = `已上传 ${completed} 个${avatarKindLabel}形象到私有资产。`
+      await loadAssets()
+      highlightedAvatarId.value = latestAvatarId
       clearHighlightTimer()
       await nextTick()
-      document.getElementById(assetRowDomId(latestAssetId))?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      document.getElementById(avatarRowDomId(latestAvatarId))?.scrollIntoView({ behavior: 'smooth', block: 'center' })
       highlightClearTimer = window.setTimeout(() => {
-        highlightedId.value = null
+        highlightedAvatarId.value = null
         jumpHint.value = ''
         highlightClearTimer = null
       }, 6000)
     }
   } catch (e) {
-    errorMessage.value = e instanceof Error ? e.message : '上传素材失败'
+    if (completed > 0) {
+      listScope.value = publishAfterUpload ? 'global' : 'private'
+      await loadAssets()
+    }
+    const message = e instanceof Error ? e.message : '上传素材失败'
+    errorMessage.value = completed < files.length
+      ? `已${publishAfterUpload ? '发布' : '上传'} ${completed}/${files.length} 个素材，${files[completed].name} 上传失败。${message}`
+      : message
   } finally {
     loading.value = false
   }
@@ -2545,7 +2585,8 @@ function assetGroupForCurrentQuery() {
   return selectedAssetGroup.value || undefined
 }
 
-function currentWritableAssetGroup() {
+function currentWritableAssetGroup(view: BusinessViewKey) {
+  if (!isPetAssetMode.value && view === 'copy') return GROUP_BENCHMARK
   const group = selectedAssetGroup.value.trim()
   if (group && group !== UNGROUPED_GROUP_KEY) {
     return group
@@ -2554,20 +2595,21 @@ function currentWritableAssetGroup() {
   if (stage && 'defaultAssetGroup' in stage) {
     return stage.defaultAssetGroup
   }
-  if (selectedUploadBusinessView.value === 'copy') {
+  if (view === 'copy') {
     return GROUP_BENCHMARK
   }
-  if (selectedUploadBusinessView.value === 'storyboard') {
+  if (view === 'storyboard') {
     return GROUP_STORYBOARD
   }
   return ''
 }
 
-function currentWritableAssetMetadata(file?: File) {
+function currentWritableAssetMetadata(file: File) {
   const meta: Record<string, string> = {}
-  const group = currentWritableAssetGroup()
+  const view = mixedMaterialUpload.value ? uploadViewForFile(file) || 'image' : selectedUploadBusinessView.value
+  const group = currentWritableAssetGroup(view)
   const stage = currentWorkflowStageOption()
-  const role = currentWritableAssetRole(file, stage)
+  const role = currentWritableAssetRole(file, stage, view)
   if (isPetAssetMode.value) {
     meta.businessDomain = 'pet'
     meta.domain = 'pet_creation'
@@ -2580,24 +2622,21 @@ function currentWritableAssetMetadata(file?: File) {
     meta.assetRole = role
   }
   meta.from = isPetAssetMode.value ? 'pet_asset_center_upload' : 'asset_center_upload'
-  meta.source = selectedWorkflowStage.value || selectedUploadBusinessView.value
-  if (file?.name) {
-    meta.originalFileName = file.name
-  }
-  return Object.keys(meta).length ? meta : null
+  meta.source = selectedWorkflowStage.value || view
+  meta.originalFileName = file.name
+  return meta
 }
 
-function currentWritableAssetRole(file: File | undefined, stage: ReturnType<typeof currentWorkflowStageOption>) {
+function currentWritableAssetRole(file: File, stage: ReturnType<typeof currentWorkflowStageOption>, view: BusinessViewKey) {
   if (stage && 'defaultAssetRole' in stage) {
     return stage.defaultAssetRole
   }
-  const view = selectedUploadBusinessView.value
   if (view === 'copy') return 'voice_script'
   if (view === 'storyboard') return 'storyboard_json'
   if (view === 'audio') return 'reference_audio'
   if (view === 'video') return 'material_video'
   if (view === 'avatar') {
-    return file?.type?.startsWith('video/') ? 'host_video' : 'host_image'
+    return file.type.startsWith('video/') ? 'host_video' : 'host_image'
   }
   return ''
 }
@@ -3800,8 +3839,10 @@ async function handlePublish(asset: AssetItem) {
   errorMessage.value = ''
   try {
     const updated = await publishAsset(asset.assetId)
-    assets.value = assets.value.map((item) => (item.assetId === updated.assetId ? updated : item))
+    listScope.value = 'global'
+    selectedPublicAssetProvider.value = 'all'
     jumpHint.value = '已发布到公共素材。'
+    await reloadAndHighlightAsset(updated.assetId)
   } catch (e) {
     errorMessage.value = e instanceof Error ? e.message : '发布失败'
   } finally {

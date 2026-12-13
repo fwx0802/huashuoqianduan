@@ -1,5 +1,6 @@
 node_modules/
 dist/
+public/tutorial/videos/20260629_202514.mp4
 .vite/
 *.tsbuildinfo
 *.log
