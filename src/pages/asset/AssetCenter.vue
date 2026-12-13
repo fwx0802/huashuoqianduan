@@ -1499,7 +1499,7 @@ const showMaterialContextActions = computed(() =>
   (showMaterialUploadAction.value || selectedWorkflowStage.value === 'carBundle'),
 )
 const materialUploadTargetLabel = computed(() => {
-  if (mixedMaterialUpload.value) return '素材'
+  if (mixedMaterialUpload.value) return '文件'
   if (isPetAssetMode.value && !selectedWorkflowStage.value) {
     return '宠物素材'
   }
